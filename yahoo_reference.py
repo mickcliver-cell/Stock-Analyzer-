@@ -17,6 +17,8 @@ ROWS = {
         'Income tax expense': ['TaxProvision'],
         'Net income': ['NetIncome'],
         'Diluted earnings per share': ['DilutedEPS'],
+        'EBITDA': ['EBITDA'],
+        'Depreciation and amortization': ['ReconciledDepreciation'],
     },
     'balance': {
         'Cash and cash equivalents': ['CashAndCashEquivalents'],
@@ -31,6 +33,7 @@ ROWS = {
         'Total liabilities': ['TotalLiabilitiesNetMinorityInterest'],
         'Stockholders’ equity': ['StockholdersEquity'],
         'Common shares outstanding': ['OrdinarySharesNumber'],
+        'Total debt': ['TotalDebt'],
     },
     'cash': {
         'Operating cash flow': ['OperatingCashFlow'],
@@ -93,3 +96,98 @@ def yahoo_reference(ticker):
     if not re.fullmatch(r'[A-Z0-9][A-Z0-9.\-]{0,14}', ticker):
         raise ValueError('Enter a valid ticker symbol.')
     return _cached_reference(ticker, int(time.time() // 900))
+
+
+def divide(a, b):
+    return a / b if a is not None and b is not None and b > 0 else None
+
+
+def subtract(a, b):
+    return a - b if a is not None and b is not None else None
+
+
+def report_years(statements, market):
+    """Calculate annual metrics using only Yahoo statement and market data."""
+    dates = sorted(statements, reverse=True)
+    years = []
+    for index, end in enumerate(dates[:3]):
+        v = statements[end]
+        prior = statements[dates[index + 1]] if index + 1 < len(dates) else {}
+        revenue = v.get('Revenue')
+        growth = divide(revenue, prior.get('Revenue'))
+        equity, prior_equity = v.get('Stockholders’ equity'), prior.get('Stockholders’ equity')
+        average_equity = (equity + prior_equity) / 2 if equity is not None and prior_equity is not None else None
+        price = market.get(end, {}).get('close')
+        dividend = market.get(end, {}).get('dividend')
+        shares, debt, cash = v.get('Common shares outstanding'), v.get('Total debt'), v.get('Cash and cash equivalents')
+        cap = price * shares if price is not None and shares is not None else None
+        ev = cap + debt - cash if cap is not None and debt is not None and cash is not None else None
+        ebitda = v.get('EBITDA')
+        if ebitda is None and v.get('Operating income') is not None and v.get('Depreciation and amortization') is not None:
+            ebitda = v['Operating income'] + v['Depreciation and amortization']
+        pe = divide(price, v.get('Diluted earnings per share'))
+        if pe is None:
+            pe = divide(cap, v.get('Net income'))
+        metrics = {
+            'Revenue Growth': growth - 1 if growth is not None else None,
+            'Gross Profit Margin': divide(v.get('Gross profit'), revenue),
+            'Operating Profit Margin': divide(v.get('Operating income'), revenue),
+            'Net Profit Margin': divide(v.get('Net income'), revenue),
+            'Return on Equity (ROE)': divide(v.get('Net income'), average_equity),
+            'Current Ratio': divide(v.get('Current assets'), v.get('Current liabilities')),
+            'Debt-to-Equity Ratio': divide(debt, equity),
+            'Total Debt / EBITDA': divide(debt, ebitda),
+            'Working Capital': subtract(v.get('Current assets'), v.get('Current liabilities')),
+            'Operating Cash Flow': v.get('Operating cash flow'),
+            'Free Cash Flow (FCF)': subtract(v.get('Operating cash flow'), v.get('Capital expenditures')),
+            'Price-to-Earnings (P/E) Ratio': pe,
+            'Price-to-Sales (P/S) Ratio': divide(cap, revenue),
+            'Enterprise Value / EBITDA (EV/EBITDA)': divide(ev, ebitda),
+            'Dividend Yield': divide(dividend, price),
+        }
+        years.append({'end': end, 'metrics': metrics})
+    return years
+
+
+@lru_cache(maxsize=64)
+def _cached_report(ticker, cache_bucket):
+    reference = _cached_reference(ticker, cache_bucket)
+    statements = reference['statements']
+    currency = reference['currency']
+    market = {}
+    # Yahoo prices are in the listing currency, which may differ from reporting currency.
+    try:
+        import yfinance as yf
+        from datetime import date, timedelta
+        stock = yf.Ticker(ticker)
+        info = stock.get_info() or {}
+        if currency and info.get('currency') == currency and statements:
+            dates = sorted(statements)
+            start = date.fromisoformat(dates[0]) - timedelta(days=380)
+            finish = date.fromisoformat(dates[-1]) + timedelta(days=1)
+            history = stock.history(start=start.isoformat(), end=finish.isoformat(), auto_adjust=False, actions=True)
+            if not history.empty and 'Close' in history:
+                daily = history.copy()
+                daily.index = daily.index.strftime('%Y-%m-%d')
+                for i, end in enumerate(dates):
+                    eligible = [day for day in daily.index if 0 <= (date.fromisoformat(end) - date.fromisoformat(day)).days <= 7]
+                    if not eligible:
+                        continue
+                    close = float(daily.loc[max(eligible), 'Close'])
+                    dividend = None
+                    if 'Dividends' in daily:
+                        previous = dates[i - 1] if i else start.isoformat()
+                        dividend = float(daily.loc[(daily.index > previous) & (daily.index <= end), 'Dividends'].sum())
+                    market[end] = {'close': close if math.isfinite(close) else None,
+                                   'dividend': dividend if dividend is not None and math.isfinite(dividend) else None}
+    except Exception:
+        # Statement metrics remain available if Yahoo's price history is unavailable.
+        market = {}
+    return {'currency': currency, 'years': report_years(statements, market)}
+
+
+def yahoo_report(ticker):
+    ticker = ticker.strip().upper()
+    if not re.fullmatch(r'[A-Z0-9][A-Z0-9.\-]{0,14}', ticker):
+        raise ValueError('Enter a valid ticker symbol.')
+    return _cached_report(ticker, int(time.time() // 900))
