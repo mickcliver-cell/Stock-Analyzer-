@@ -6,7 +6,9 @@ A local SEC EDGAR filing explorer. Search a US-listed company ticker to view its
 
 Install Python 3.10 or newer. No third-party packages are required.
 
-In PowerShell, from the project directory, set a descriptive SEC user agent with your contact email and start the server.
+Run `python app.py`, open http://localhost:8000, and enter your name and contact email in the setup form. The contact is saved locally in `.sec-agent` and is excluded from Git.
+
+Alternatively, in PowerShell you can set the SEC user agent before starting the server.
 
 ```powershell
 $env:SEC_USER_AGENT = "Your Name your-email@example.com"
