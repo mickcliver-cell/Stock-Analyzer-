@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlparse
 from urllib.request import Request, urlopen
+from financials import build_financials
 
 ROOT = Path(__file__).resolve().parent
 _lock = threading.Lock()
@@ -124,6 +125,49 @@ def company(ticker):
             'quarter': present(quarter) if quarter else None}
 
 
+def market_prices(ticker, periods):
+    key = os.environ.get('ALPHAVANTAGE_API_KEY', '').strip()
+    if not key:
+        return {}
+    from urllib.parse import urlencode
+    url = 'https://www.alphavantage.co/query?' + urlencode({
+        'function': 'TIME_SERIES_DAILY', 'symbol': ticker, 'outputsize': 'full', 'apikey': key})
+    try:
+        with urlopen(url, timeout=30) as response:
+            series = json.load(response).get('Time Series (Daily)', {})
+        prices = {}
+        for end in periods:
+            eligible = [day for day in series if 0 <= (datetime.fromisoformat(end) - datetime.fromisoformat(day)).days <= 7]
+            if eligible:
+                prices[end] = float(series[max(eligible)]['4. close'])
+        return prices
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
+def financials(ticker):
+    info = company(ticker)
+    periods = [r['reportDate'] for r in info['annual']]
+    data = fetch_json(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{info['cik']}.json")
+    facts = data.get('facts', {})
+    currency = 'USD'
+    for taxonomy in ('us-gaap', 'ifrs-full'):
+        for tag in ('RevenueFromContractWithCustomerExcludingAssessedTax', 'Revenues', 'SalesRevenueNet', 'Revenue'):
+            units = facts.get(taxonomy, {}).get(tag, {}).get('units', {})
+            currencies = [u for u in units if len(u) == 3 and u.isupper()]
+            if currencies:
+                currency = 'USD' if 'USD' in currencies else currencies[0]
+                break
+        else:
+            continue
+        break
+    years = build_financials(facts, periods, currency)
+    prices = market_prices(info['ticker'], periods) if currency == 'USD' else {}
+    for year in years:
+        year['price'] = prices.get(year['end'])
+    return {'ticker': info['ticker'], 'years': years}
+
+
 class ReportText(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -177,6 +221,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = {'configured': bool(contact_agent())}
             elif parsed.path == '/api/company':
                 result = company(params.get('ticker', [''])[0])
+            elif parsed.path == '/api/financials':
+                result = financials(params.get('ticker', [''])[0])
             elif parsed.path == '/api/report':
                 result = report_text(*(params.get(k, [''])[0] for k in ('cik', 'accession', 'document')))
             elif parsed.path in ('/', '/style.css', '/app.js'):
