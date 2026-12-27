@@ -102,13 +102,12 @@ const statementRows = {
   'Cash flows': ['Operating cash flow', 'Depreciation and amortization', 'Capital expenditures',
     'Investing cash flow', 'Financing cash flow', 'Dividends paid', 'Dividends per share']
 };
-const metricNames = ['Revenue Growth', 'Gross Profit Margin', 'Operating Profit Margin', 'Net Profit Margin',
+const metricNames = ['Year-end stock price', 'Diluted EPS', 'Revenue Growth', 'Gross Profit Margin', 'Operating Profit Margin', 'Net Profit Margin',
   'Return on Equity (ROE)', 'Current Ratio', 'Debt-to-Equity Ratio', 'Total Debt / EBITDA',
   'Working Capital', 'Operating Cash Flow', 'Free Cash Flow (FCF)', 'Price-to-Earnings (P/E) Ratio',
-  'Price-to-Sales (P/S) Ratio', 'Enterprise Value / EBITDA (EV/EBITDA)', 'Dividend Yield',
-  'Year-end stock price', 'Diluted EPS'];
-const percentMetrics = new Set([0, 1, 2, 3, 4, 14]);
-const moneyMetrics = new Set([8, 9, 10]);
+  'Price-to-Sales (P/S) Ratio', 'Enterprise Value / EBITDA (EV/EBITDA)', 'Dividend Yield'];
+const percentMetrics = new Set([2, 3, 4, 5, 6, 16]);
+const moneyMetrics = new Set([10, 11, 12]);
 
 function number(value, currency = '', compact = true) {
   if (value == null || !Number.isFinite(value)) return 'N/A';
@@ -265,7 +264,7 @@ async function showMetrics() {
     content.append(dataTable(metricNames, report.years, (y, label, i) => {
       const value = y.metrics[label];
       if (value == null || !Number.isFinite(value)) return 'N/A';
-      if (i === 15 || i === 16) return number(value, report.currency || '', false) + (i === 16 && y.epsSource === 'SEC' ? ' ˢ' : '');
+      if (i === 0 || i === 1) return number(value, report.currency || '', false) + (i === 1 && y.epsSource === 'SEC' ? ' ˢ' : '');
       if (percentMetrics.has(i)) return number(value * 100, '', false) + '%';
       if (moneyMetrics.has(i)) return number(value, report.currency || '');
       return number(value, '', false) + '×';
