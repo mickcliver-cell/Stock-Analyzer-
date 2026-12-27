@@ -3,6 +3,8 @@ let searchId = 0;
 let configured = false;
 let pendingTicker = '';
 let financialData = null;
+let yahooData = null;
+let yahooError = '';
 
 async function request(url) {
   const response = await fetch(url);
@@ -60,6 +62,7 @@ async function search(ticker) {
     if (id !== searchId) return;
     $('company-name').textContent = data.name;
     $('company-ticker').textContent = data.ticker;
+    $('yahoo-link').href = 'https://finance.yahoo.com/quote/' + encodeURIComponent(data.ticker) + '/financials/';
     $('facts-link').href = 'https://data.sec.gov/api/xbrl/companyfacts/CIK' + data.cik + '.json';
     const sources = $('source-filings');
     sources.replaceChildren();
@@ -132,6 +135,9 @@ function dataTable(labels, years, getValue) {
 
 async function loadFinancials(ticker, id) {
   financialData = null;
+  yahooData = null;
+  yahooError = '';
+  $('compare-link').disabled = true;
   $('read-metrics').disabled = true;
   $('statement-content').textContent = 'Loading financial statements from SEC…';
   try {
@@ -155,10 +161,88 @@ async function loadFinancials(ticker, id) {
     });
     container.append(element('p', 'Amounts use the reported currency. N/A indicates an unavailable SEC data tag. Shares are shown as counts.', 'muted'));
     $('read-metrics').disabled = false;
+    $('compare-link').disabled = false;
+    loadYahoo(ticker, id);
   } catch (error) {
     if (id === searchId) $('statement-content').textContent = 'Financial statements could not be loaded: ' + error.message;
   }
 }
+
+async function loadYahoo(ticker, id) {
+  try {
+    const data = await request('/api/yahoo-reference?' + new URLSearchParams({ticker}));
+    if (id !== searchId) return;
+    yahooData = data;
+  } catch (error) {
+    if (id === searchId) yahooError = error.message;
+  }
+  if (id === searchId && $('compare-dialog').open) renderComparison();
+}
+
+function renderComparison() {
+  const content = $('compare-content');
+  content.replaceChildren();
+  if (yahooError) {
+    content.append(element('p', yahooError + ' Use the Yahoo Finance link to check the figures directly.', 'muted'));
+    const retry = element('button', 'Retry comparison', 'report-button');
+    retry.addEventListener('click', () => {
+      yahooError = '';
+      renderComparison();
+      loadYahoo(financialData.ticker, searchId);
+    });
+    content.append(retry);
+    return;
+  }
+  if (!yahooData) {
+    content.textContent = 'Loading Yahoo Finance annual statements…';
+    return;
+  }
+  const years = financialData.years;
+  const yahooDates = Object.keys(yahooData.statements);
+  const matchedDates = Object.fromEntries(years.map(y => {
+    const nearest = yahooDates.map(date => ({
+      date, gap: Math.abs(Date.parse(date) - Date.parse(y.end)) / 86400000
+    })).sort((a, b) => a.gap - b.gap)[0];
+    return [y.end, nearest && nearest.gap <= 7 ? nearest.date : null];
+  }));
+  const labels = Object.values(statementRows).flat();
+  let checked = 0, differences = 0;
+  const wrap = element('div', '', 'table-wrap');
+  const table = element('table');
+  const head = element('thead'), header = element('tr');
+  ['Line item', 'Period', 'SEC', 'Yahoo', 'Result'].forEach(label => header.append(element('th', label)));
+  head.append(header);
+  const body = element('tbody');
+  labels.forEach(label => years.forEach(y => {
+    const sec = y.values[label];
+    const yahooDate = matchedDates[y.end];
+    const yahoo = yahooDate ? yahooData.statements[yahooDate]?.[label] : null;
+    if (sec == null && yahoo == null) return;
+    let status = 'Unavailable';
+    if (sec != null && yahoo != null) {
+      if (!yahooData.currency || yahooData.currency !== y.currency) status = 'Currency unverified';
+      else {
+        checked++;
+        const tolerance = Math.max(Math.abs(sec) * 0.001, label.includes('share') && label !== 'Common shares outstanding' ? 0.01 : 1);
+        if (Math.abs(sec - yahoo) <= tolerance) status = 'Match';
+        else { status = 'Difference'; differences++; }
+      }
+    }
+    const tr = element('tr');
+    const currency = label === 'Common shares outstanding' ? '' : y.currency;
+    tr.append(element('th', label), element('td', y.end + (yahooDate && yahooDate !== y.end ? ' / Y: ' + yahooDate : '')), element('td', number(sec, currency)),
+      element('td', number(yahoo, yahooData.currency || '')), element('td', status));
+    body.append(tr);
+  }));
+  table.append(head, body);
+  wrap.append(table);
+  content.append(element('p', checked + ' values checked · ' + differences + ' differences. Matches use a 0.1% tolerance with a small rounding allowance. Yahoo dates within 7 days are shown as Y.', 'muted'), wrap);
+}
+$('compare-link').addEventListener('click', () => {
+  renderComparison();
+  $('compare-dialog').showModal();
+});
+$('close-compare').addEventListener('click', () => $('compare-dialog').close());
 
 function showMetrics() {
   if (!financialData) return;
