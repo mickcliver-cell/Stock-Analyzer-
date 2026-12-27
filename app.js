@@ -1,6 +1,8 @@
 const $ = id => document.getElementById(id);
 let searchId = 0;
 let readerId = 0;
+let configured = false;
+let pendingTicker = '';
 
 async function request(url) {
   const response = await fetch(url);
@@ -60,6 +62,12 @@ $('close-reader').addEventListener('click', () => $('reader').close());
 $('reader').addEventListener('close', () => { readerId++; });
 
 async function search(ticker) {
+  if (!configured) {
+    pendingTicker = ticker;
+    $('setup').hidden = false;
+    $('contact-name').focus();
+    return;
+  }
   const id = ++searchId;
   $('status').className = '';
   $('status').textContent = 'Loading SEC filings for ' + ticker + '…';
@@ -95,4 +103,33 @@ document.querySelectorAll('[data-ticker]').forEach(button => {
     $('ticker').value = button.dataset.ticker;
     search(button.dataset.ticker);
   });
+});
+
+request('/api/setup').then(data => {
+  configured = data.configured;
+  $('setup').hidden = configured;
+}).catch(error => {
+  $('status').textContent = error.message;
+});
+$('setup-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  $('setup-error').textContent = '';
+  try {
+    const response = await fetch('/api/setup', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name: $('contact-name').value, email: $('contact-email').value})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    configured = true;
+    $('setup').hidden = true;
+    if (pendingTicker) {
+      const ticker = pendingTicker;
+      pendingTicker = '';
+      search(ticker);
+    }
+  } catch (error) {
+    $('setup-error').textContent = error.message;
+  }
 });
