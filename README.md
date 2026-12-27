@@ -1,6 +1,6 @@
 # Stock Analyzer
 
-A local SEC EDGAR filing explorer. Search a US-listed company ticker to view its three most recent annual reports and read their extracted text or open the original SEC filing.
+A local SEC EDGAR filing explorer. Search a US-listed company ticker to view its three most recent annual reports and open the original SEC filings.
 
 Search results also display three fiscal years of selected balance sheet, income statement and cash flow line items. **Read report** opens the 15-metric comparison. Data comes from the SEC company facts API and uses reported currencies. Missing or unreported tags appear as N/A.
 
