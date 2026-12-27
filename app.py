@@ -12,6 +12,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlparse
 from urllib.request import Request, urlopen
 from financials import build_financials
+from yahoo_reference import yahoo_reference
 
 ROOT = Path(__file__).resolve().parent
 _lock = threading.Lock()
@@ -223,6 +224,13 @@ class Handler(BaseHTTPRequestHandler):
                 result = company(params.get('ticker', [''])[0])
             elif parsed.path == '/api/financials':
                 result = financials(params.get('ticker', [''])[0])
+            elif parsed.path == '/api/yahoo-reference':
+                try:
+                    result = yahoo_reference(params.get('ticker', [''])[0])
+                except (ValueError, RuntimeError):
+                    raise
+                except Exception as exc:
+                    raise RuntimeError('Yahoo Finance is unavailable. Please try again later.') from exc
             elif parsed.path == '/api/report':
                 result = report_text(*(params.get(k, [''])[0] for k in ('cik', 'accession', 'document')))
             elif parsed.path in ('/', '/style.css', '/app.js'):
@@ -234,6 +242,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(404, b'Not found', 'text/plain')
                 return
             self.send(200, json.dumps(result).encode(), 'application/json')
+        except RuntimeError as exc:
+            self.send(503, json.dumps({'error': str(exc)}).encode(), 'application/json')
         except (ValueError, LookupError) as exc:
             self.send(400, json.dumps({'error': str(exc)}).encode(), 'application/json')
         except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
