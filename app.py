@@ -260,7 +260,25 @@ class Handler(BaseHTTPRequestHandler):
                     raise RuntimeError('Yahoo Finance is unavailable. Please try again later.') from exc
             elif parsed.path == '/api/yahoo-report':
                 try:
-                    result = yahoo_report(params.get('ticker', [''])[0])
+                    ticker = params.get('ticker', [''])[0]
+                    result = yahoo_report(ticker)
+                    if any(y['metrics'].get('Diluted EPS') is None for y in result['years']):
+                        try:
+                            from datetime import date
+                            sec_years = financials(ticker)['years']
+                            for year in result['years']:
+                                if year['metrics'].get('Diluted EPS') is not None:
+                                    continue
+                                matches = [(abs((date.fromisoformat(s['end']) - date.fromisoformat(year['end'])).days), s)
+                                           for s in sec_years if s['currency'] == result['currency']]
+                                if matches:
+                                    gap, sec = min(matches, key=lambda pair: pair[0])
+                                    eps = sec['values'].get('Diluted earnings per share')
+                                    if gap <= 7 and eps is not None and not sec.get('sources', {}).get('Diluted earnings per share'):
+                                        year['metrics']['Diluted EPS'] = eps
+                                        year['epsSource'] = 'SEC'
+                        except (ValueError, LookupError, OSError):
+                            pass
                 except (ValueError, RuntimeError):
                     raise
                 except Exception as exc:
