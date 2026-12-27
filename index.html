@@ -37,7 +37,7 @@
     </section>
     <div id="status" role="status" aria-live="polite"></div>
     <section id="results" hidden>
-      <div class="company"><div class="eyebrow">COMPANY PROFILE</div><h2 id="company-name"></h2><span class="badge" id="company-ticker"></span><button id="read-metrics" class="report-button" disabled>Read report</button></div>
+      <div class="company"><div class="eyebrow">COMPANY PROFILE</div><h2 id="company-name"></h2><span class="badge" id="company-ticker"></span><a class="statement-link" href="#statements">Financial statements ↓</a><button id="read-metrics" class="report-button" disabled>Read report</button></div>
       <section id="statements"><div class="section-head"><div><div class="eyebrow">FISCAL YEAR DATA</div><h2>Financial statements</h2></div></div><div id="statement-content" role="status"></div></section>
       <div class="section-head"><div><div class="eyebrow">REPORT LIBRARY</div><h2>Annual reports</h2></div><span id="count" class="muted"></span></div>
       <div id="annual" class="cards"></div>
@@ -46,7 +46,6 @@
     </section>
     <section id="empty" class="empty"><div class="empty-icon" aria-hidden="true">▤</div><h2>Your filing library starts here</h2><p>Enter a ticker above to load reports directly from SEC EDGAR.</p></section>
   </main>
-  <dialog id="reader"><div class="reader-head"><h2 id="reader-title">Filing reader</h2><button id="close-reader" aria-label="Close reader">Close</button></div><div id="reader-body"></div></dialog>
   <dialog id="metrics-reader"><div class="reader-head"><h2>Financial analysis report</h2><button id="close-metrics">Close</button></div>
     <p class="muted">Metrics are based on fiscal-year filings. Valuation ratios use the closing price near each fiscal year end when available.</p>
     <div id="metrics-content"></div>
