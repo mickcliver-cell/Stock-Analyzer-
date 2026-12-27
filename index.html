@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stock Analyzer | Filing workspace</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="top"><div class="shell top-inner">
+    <div class="brand"><span class="mark" aria-hidden="true">▥</span> Stock Analyzer</div>
+    <span class="top-label"><i></i> Filing workspace</span>
+  </div></header>
+  <main class="shell">
+    <section class="hero">
+      <div class="eyebrow">RESEARCH WORKSPACE</div>
+      <h1>Company filings</h1>
+      <p>Search a ticker to explore annual reports and the latest available quarterly filing from SEC EDGAR.</p>
+      <form id="search">
+        <label for="ticker">Company ticker</label>
+        <div class="search-row"><input id="ticker" name="ticker" placeholder="e.g. AAPL" maxlength="15" autocomplete="off" required><button type="submit">Search filings <span aria-hidden="true">→</span></button></div>
+      </form>
+      <div class="examples">Try a ticker <button data-ticker="AAPL">AAPL</button><button data-ticker="MSFT">MSFT</button><button data-ticker="NVDA">NVDA</button></div>
+    </section>
+    <div id="status" role="status" aria-live="polite"></div>
+    <section id="results" hidden>
+      <div class="company"><div class="eyebrow">COMPANY PROFILE</div><h2 id="company-name"></h2><span class="badge" id="company-ticker"></span></div>
+      <div class="section-head"><div><div class="eyebrow">REPORT LIBRARY</div><h2>Annual reports</h2></div><span id="count" class="muted"></span></div>
+      <div id="annual" class="cards"></div>
+      <section id="quarter-section" hidden><div class="section-head"><div><div class="eyebrow">CURRENT COVERAGE</div><h2>Latest quarterly report</h2></div></div><div id="quarter" class="cards"></div><p class="muted">Shown when no annual report has a period ending in the current calendar year and a newer 10-Q is available.</p></section>
+      <p id="coverage" class="muted"></p>
+    </section>
+    <section id="empty" class="empty"><div class="empty-icon" aria-hidden="true">▤</div><h2>Your filing library starts here</h2><p>Enter a ticker above to load reports directly from SEC EDGAR.</p></section>
+  </main>
+  <dialog id="reader"><div class="reader-head"><h2 id="reader-title">Filing reader</h2><button id="close-reader" aria-label="Close reader">Close</button></div><div id="reader-body"></div></dialog>
+  <footer class="shell">Source · U.S. Securities and Exchange Commission EDGAR</footer>
+</body>
+</html>
