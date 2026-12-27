@@ -17,13 +17,33 @@ _lock = threading.Lock()
 _last_request = 0.0
 _cache = {}
 ANNUAL = {'10-K', '20-F', '40-F'}
+CONTACT_FILE = ROOT / '.sec-agent'
+
+
+def contact_agent():
+    configured = os.environ.get('SEC_USER_AGENT', '').strip()
+    if configured:
+        return configured
+    try:
+        return CONTACT_FILE.read_text(encoding='utf-8').strip()
+    except FileNotFoundError:
+        return ''
+
+
+def save_contact(name, email):
+    name, email = name.strip(), email.strip()
+    if not name or len(name) > 100 or '\n' in name or '\r' in name:
+        raise ValueError('Enter your name.')
+    if len(email) > 254 or not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', email):
+        raise ValueError('Enter a valid contact email.')
+    CONTACT_FILE.write_text(f'{name} {email}', encoding='utf-8')
 
 
 def fetch(url, ttl=900):
     global _last_request
-    agent = os.environ.get('SEC_USER_AGENT', '').strip()
+    agent = contact_agent()
     if not agent:
-        raise ValueError('Set SEC_USER_AGENT to your name and contact email before starting the server.')
+        raise ValueError('Enter your name and contact email in the SEC setup form.')
     with _lock:
         now = time.monotonic()
         if url in _cache and now - _cache[url][0] < ttl:
@@ -153,7 +173,9 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         params = parse_qs(parsed.query)
         try:
-            if parsed.path == '/api/company':
+            if parsed.path == '/api/setup':
+                result = {'configured': bool(contact_agent())}
+            elif parsed.path == '/api/company':
                 result = company(params.get('ticker', [''])[0])
             elif parsed.path == '/api/report':
                 result = report_text(*(params.get(k, [''])[0] for k in ('cik', 'accession', 'document')))
@@ -170,6 +192,20 @@ class Handler(BaseHTTPRequestHandler):
             self.send(400, json.dumps({'error': str(exc)}).encode(), 'application/json')
         except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
             self.send(502, json.dumps({'error': f'SEC request failed: {exc}. Please try again later.'}).encode(), 'application/json')
+
+    def do_POST(self):
+        if urlparse(self.path).path != '/api/setup':
+            self.send(404, b'Not found', 'text/plain')
+            return
+        try:
+            length = int(self.headers.get('Content-Length', '0'))
+            if not 0 < length <= 2048:
+                raise ValueError('Invalid setup request.')
+            data = json.loads(self.rfile.read(length))
+            save_contact(data.get('name', ''), data.get('email', ''))
+            self.send(200, b'{"configured":true}', 'application/json')
+        except (ValueError, TypeError, AttributeError, OSError) as exc:
+            self.send(400, json.dumps({'error': str(exc)}).encode(), 'application/json')
 
 
 if __name__ == '__main__':
