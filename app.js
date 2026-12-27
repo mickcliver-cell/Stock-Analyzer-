@@ -1,6 +1,5 @@
 const $ = id => document.getElementById(id);
 let searchId = 0;
-let readerId = 0;
 let configured = false;
 let pendingTicker = '';
 let financialData = null;
@@ -34,33 +33,15 @@ function card(row, cik) {
     element('div', 'Filed ' + dateLabel(row.filingDate), 'meta'));
   if (row.url) {
     const actions = element('div', '', 'actions');
-    const read = element('button', 'Read filing');
-    read.addEventListener('click', () => openReport(row, cik));
     const link = element('a', 'SEC filing ↗');
     link.href = row.url;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    actions.append(read, link);
+    actions.append(link);
     box.append(actions);
   }
   return box;
 }
-
-async function openReport(row, cik) {
-  const id = ++readerId;
-  $('reader-title').textContent = row.form + ' · ' + dateLabel(row.reportDate);
-  $('reader-body').textContent = 'Loading filing text from SEC…';
-  $('reader').showModal();
-  const params = new URLSearchParams({cik, accession: row.accessionNumber, document: row.primaryDocument});
-  try {
-    const data = await request('/api/report?' + params);
-    if (id === readerId) $('reader-body').textContent = data.text || 'No readable text was found. Open the SEC filing for the original document.';
-  } catch (error) {
-    if (id === readerId) $('reader-body').textContent = error.message + ' Open the SEC filing for the original document.';
-  }
-}
-$('close-reader').addEventListener('click', () => $('reader').close());
-$('reader').addEventListener('close', () => { readerId++; });
 
 async function search(ticker) {
   if (!configured) {
