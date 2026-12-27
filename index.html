@@ -23,6 +23,18 @@
       </form>
       <div class="examples">Try a ticker <button data-ticker="AAPL">AAPL</button><button data-ticker="MSFT">MSFT</button><button data-ticker="NVDA">NVDA</button></div>
     </section>
+    <section id="setup" class="setup" hidden>
+      <h2>Set up SEC access</h2>
+      <p>Enter your name and contact email so SEC requests can identify you. This is saved on this computer.</p>
+      <form id="setup-form">
+        <label for="contact-name">Your name</label>
+        <input id="contact-name" autocomplete="name" maxlength="100" required>
+        <label for="contact-email">Contact email</label>
+        <input id="contact-email" type="email" autocomplete="email" maxlength="254" required>
+        <button type="submit">Save and enable search</button>
+        <div id="setup-error" role="status"></div>
+      </form>
+    </section>
     <div id="status" role="status" aria-live="polite"></div>
     <section id="results" hidden>
       <div class="company"><div class="eyebrow">COMPANY PROFILE</div><h2 id="company-name"></h2><span class="badge" id="company-ticker"></span></div>
