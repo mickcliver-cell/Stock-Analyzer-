@@ -20,7 +20,9 @@ class YahooReportTests(unittest.TestCase):
         self.assertEqual(metrics['Price-to-Earnings (P/E) Ratio'], 5)
         self.assertEqual(metrics['Enterprise Value / EBITDA (EV/EBITDA)'], 3.25)
         self.assertEqual(metrics['Dividend Yield'], .1)
-        self.assertEqual(len(metrics), 15)
+        self.assertEqual(metrics['Year-end stock price'], 10)
+        self.assertEqual(metrics['Diluted EPS'], 2)
+        self.assertEqual(len(metrics), 17)
 
     def test_missing_inputs_remain_missing(self):
         metrics = report_years({'2025-12-31': {'Revenue': 10}}, {})[0]['metrics']
