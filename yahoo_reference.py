@@ -17,6 +17,8 @@ ROWS = {
         'Income tax expense': ['TaxProvision'],
         'Net income': ['NetIncome'],
         'Diluted earnings per share': ['DilutedEPS'],
+        'Diluted average shares': ['DilutedAverageShares'],
+        'Net income to common': ['NetIncomeCommonStockholders'],
         'EBITDA': ['EBITDA'],
         'Depreciation and amortization': ['ReconciledDepreciation'],
     },
@@ -125,7 +127,10 @@ def report_years(statements, market):
         ebitda = v.get('EBITDA')
         if ebitda is None and v.get('Operating income') is not None and v.get('Depreciation and amortization') is not None:
             ebitda = v['Operating income'] + v['Depreciation and amortization']
-        pe = divide(price, v.get('Diluted earnings per share'))
+        eps = v.get('Diluted earnings per share')
+        if eps is None:
+            eps = divide(v.get('Net income to common'), v.get('Diluted average shares'))
+        pe = divide(price, eps)
         if pe is None:
             pe = divide(cap, v.get('Net income'))
         metrics = {
@@ -144,6 +149,8 @@ def report_years(statements, market):
             'Price-to-Sales (P/S) Ratio': divide(cap, revenue),
             'Enterprise Value / EBITDA (EV/EBITDA)': divide(ev, ebitda),
             'Dividend Yield': divide(dividend, price),
+            'Year-end stock price': price,
+            'Diluted EPS': eps,
         }
         years.append({'end': end, 'metrics': metrics})
     return years
