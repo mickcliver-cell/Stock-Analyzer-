@@ -4,6 +4,8 @@ A local SEC EDGAR filing explorer. Search a US-listed company ticker to view its
 
 Search results also display three fiscal years of selected balance sheet, income statement and cash flow line items. **Read report** opens the 15-metric comparison. Data comes from the SEC company facts API and uses reported currencies. Missing or unreported tags appear as N/A.
 
+**Compare with Yahoo** checks available Yahoo Finance annual statement values against SEC figures. Periods within seven days are matched to accommodate fiscal month-end labels. The comparison flags differences above a 0.1% tolerance with a small rounding allowance, and skips comparisons with unverified currencies. Yahoo data can differ in definition and may be unavailable. SEC figures always remain primary. The company header links to the ticker's Yahoo financials page.
+
 ## Valuation data and calculations
 
 For automatic year-end closing prices, optionally set an Alpha Vantage API key before starting the server.
@@ -21,9 +23,15 @@ Debt may omit components that a company does not separately tag. Industry-specif
 
 ## Run locally
 
-Install Python 3.10 or newer. No third-party packages are required.
+Install Python 3.10 or newer and the project dependencies.
 
-Run `python app.py`, open http://localhost:8000, and enter your name and contact email in the setup form. The contact is saved locally in `.sec-agent` and is excluded from Git.
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe app.py
+```
+
+Open http://localhost:8000 and enter your name and contact email in the setup form. The contact is saved locally in `.sec-agent` and is excluded from Git. Yahoo comparisons use the unofficial yfinance library for personal research and are subject to Yahoo availability and terms.
 
 Alternatively, in PowerShell you can set the SEC user agent before starting the server.
 
