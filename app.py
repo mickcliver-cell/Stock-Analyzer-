@@ -12,7 +12,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlparse
 from urllib.request import Request, urlopen
 from financials import build_financials
-from yahoo_reference import yahoo_reference
+from yahoo_reference import yahoo_reference, yahoo_report
 
 ROOT = Path(__file__).resolve().parent
 _lock = threading.Lock()
@@ -163,6 +163,33 @@ def financials(ticker):
             continue
         break
     years = build_financials(facts, periods, currency)
+    # Keep SEC values whenever present. Yahoo fills only missing line items
+    # for comparable dates and the same reporting currency.
+    if any(value is None for year in years for value in year['values'].values()):
+        try:
+            reference = yahoo_reference(info['ticker'])
+            if reference['currency'] == currency:
+                for year in years:
+                    from datetime import date
+                    end = date.fromisoformat(year['end'])
+                    candidates = [(abs((date.fromisoformat(day) - end).days), day)
+                                  for day in reference['statements']]
+                    if not candidates:
+                        continue
+                    gap, day = min(candidates)
+                    if gap > 7:
+                        continue
+                    fallback = reference['statements'][day]
+                    year['sources'] = {}
+                    for label, value in year['values'].items():
+                        if value is None and fallback.get(label) is not None:
+                            year['values'][label] = fallback[label]
+                            year['sources'][label] = 'Yahoo'
+        except (RuntimeError, ValueError, OSError):
+            pass
+        except Exception:
+            # Yahoo is optional and must not prevent SEC statements from loading.
+            pass
     prices = market_prices(info['ticker'], periods) if currency == 'USD' else {}
     for year in years:
         year['price'] = prices.get(year['end'])
@@ -231,6 +258,13 @@ class Handler(BaseHTTPRequestHandler):
                     raise
                 except Exception as exc:
                     raise RuntimeError('Yahoo Finance is unavailable. Please try again later.') from exc
+            elif parsed.path == '/api/yahoo-report':
+                try:
+                    result = yahoo_report(params.get('ticker', [''])[0])
+                except (ValueError, RuntimeError):
+                    raise
+                except Exception as exc:
+                    raise RuntimeError('Yahoo Finance report data is unavailable. Please try again later.') from exc
             elif parsed.path == '/api/report':
                 result = report_text(*(params.get(k, [''])[0] for k in ('cik', 'accession', 'document')))
             elif parsed.path in ('/', '/style.css', '/app.js'):
