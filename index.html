@@ -38,7 +38,7 @@
     <div id="status" role="status" aria-live="polite"></div>
     <section id="results" hidden>
       <div class="company"><div class="eyebrow">COMPANY PROFILE</div><h2 id="company-name"></h2><span class="badge" id="company-ticker"></span><a class="statement-link" href="#statements">Financial statements ↓</a><button id="read-metrics" class="report-button" disabled>Read report</button></div>
-      <section id="statements"><div class="section-head"><div><div class="eyebrow">FISCAL YEAR DATA</div><h2>Financial statements</h2></div><a id="facts-link" class="statement-link" target="_blank" rel="noopener noreferrer">SEC Company Facts ↗</a></div><div id="statement-content" role="status"></div></section>
+      <section id="statements"><div class="section-head"><div><div class="eyebrow">FISCAL YEAR DATA</div><h2>Financial statements</h2></div><button id="sources-link" class="statement-link source-button">View SEC sources</button></div><div id="statement-content" role="status"></div></section>
       <div class="section-head"><div><div class="eyebrow">REPORT LIBRARY</div><h2>Annual reports</h2></div><span id="count" class="muted"></span></div>
       <div id="annual" class="cards"></div>
       <section id="quarter-section" hidden><div class="section-head"><div><div class="eyebrow">CURRENT COVERAGE</div><h2>Latest quarterly report</h2></div></div><div id="quarter" class="cards"></div><p class="muted">Shown when no annual report has a period ending in the current calendar year and a newer 10-Q is available.</p></section>
@@ -50,6 +50,11 @@
     <p class="muted">Metrics are based on fiscal-year filings. Valuation ratios use the closing price near each fiscal year end when available.</p>
     <div id="metrics-content"></div>
     <p class="muted">N/A means the required inputs were unavailable or the denominator was unsuitable. Debt includes reported short-term borrowings and current and noncurrent long-term debt. EBITDA is estimated from operating income plus depreciation and amortization. ROE uses average equity. Free cash flow is operating cash flow less capital expenditures.</p>
+  </dialog>
+  <dialog id="sources-dialog"><div class="reader-head"><h2>SEC data sources</h2><button id="close-sources">Close</button></div>
+    <p class="muted">Open the original annual filings below to read the financial statements in the SEC's document viewer.</p>
+    <div id="source-filings"></div>
+    <p><a id="facts-link" target="_blank" rel="noopener noreferrer">Raw Company Facts JSON ↗</a></p>
   </dialog>
   <footer class="shell">Source · U.S. Securities and Exchange Commission EDGAR</footer>
 </body>
