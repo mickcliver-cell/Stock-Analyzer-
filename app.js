@@ -63,6 +63,7 @@ async function search(ticker) {
     $('company-name').textContent = data.name;
     $('company-ticker').textContent = data.ticker;
     $('yahoo-link').href = 'https://finance.yahoo.com/quote/' + encodeURIComponent(data.ticker) + '/financials/';
+    $('report-yahoo-link').href = $('yahoo-link').href;
     $('facts-link').href = 'https://data.sec.gov/api/xbrl/companyfacts/CIK' + data.cik + '.json';
     const sources = $('source-filings');
     sources.replaceChildren();
@@ -155,11 +156,12 @@ async function loadFinancials(ticker, id) {
       section.append(element('h3', title), dataTable(rows, data.years, (y, label) => {
         const value = y.values[label];
         const perShare = label === 'Diluted earnings per share' || label === 'Dividends per share';
-        return number(value, label === 'Common shares outstanding' ? '' : y.currency, !perShare);
+        const formatted = number(value, label === 'Common shares outstanding' ? '' : y.currency, !perShare);
+        return formatted + (y.sources?.[label] === 'Yahoo' ? ' ᵞ' : '');
       }));
       container.append(section);
     });
-    container.append(element('p', 'Amounts use the reported currency. N/A indicates an unavailable SEC data tag. Shares are shown as counts.', 'muted'));
+    container.append(element('p', 'Amounts use the reported currency. SEC is the primary source. ᵞ indicates a Yahoo fallback for a missing SEC value. N/A indicates unavailable data. Shares are shown as counts.', 'muted'));
     $('read-metrics').disabled = false;
     $('compare-link').disabled = false;
     loadYahoo(ticker, id);
@@ -214,7 +216,7 @@ function renderComparison() {
   head.append(header);
   const body = element('tbody');
   labels.forEach(label => years.forEach(y => {
-    const sec = y.values[label];
+    const sec = y.sources?.[label] === 'Yahoo' ? null : y.values[label];
     const yahooDate = matchedDates[y.end];
     const yahoo = yahooDate ? yahooData.statements[yahooDate]?.[label] : null;
     if (sec == null && yahoo == null) return;
@@ -244,62 +246,31 @@ $('compare-link').addEventListener('click', () => {
 });
 $('close-compare').addEventListener('click', () => $('compare-dialog').close());
 
-function showMetrics() {
-  if (!financialData) return;
-  const years = financialData.years;
-  const container = $('metrics-content');
-  container.replaceChildren();
-  const inputs = element('div', '', 'price-inputs');
-  inputs.append(element('h3', 'Year-end market data'));
-  inputs.append(element('p', 'Enter a fiscal-year closing price and, if shares are unavailable, market capitalization in the reported currency. These values stay in this open report.', 'muted'));
-  years.forEach(y => {
-    const group = element('div', '', 'price-row');
-    const priceLabel = element('label', y.end + ' price ');
-    const price = element('input');
-    price.type = 'number'; price.min = '0'; price.step = 'any'; price.placeholder = y.currency;
-    price.value = y.price ?? '';
-    price.addEventListener('input', () => { y.inputPrice = price.value ? Number(price.value) : null; renderMetrics(); });
-    priceLabel.append(price);
-    const capLabel = element('label', 'Market cap ');
-    const cap = element('input');
-    cap.type = 'number'; cap.min = '0'; cap.step = 'any'; cap.placeholder = 'Full amount';
-    cap.value = y.inputCap ?? '';
-    cap.addEventListener('input', () => { y.inputCap = cap.value ? Number(cap.value) : null; renderMetrics(); });
-    capLabel.append(cap);
-    group.append(priceLabel, capLabel);
-    inputs.append(group);
-  });
-  const table = element('div');
-  table.id = 'metric-table';
-  container.append(table, inputs);
-  renderMetrics();
+async function showMetrics() {
+  const ticker = financialData?.ticker;
+  if (!ticker) return;
+  const content = $('metrics-content');
+  content.textContent = 'Loading Yahoo Finance report…';
   $('metrics-reader').showModal();
-}
-
-function renderMetrics() {
-  const years = financialData.years;
-  const view = dataTable(metricNames, years, (y, label, i) => {
-    let value = y.metrics[label];
-    if (i >= 11) {
-      const price = y.inputPrice ?? y.price;
-      const shares = y.values['Common shares outstanding'];
-      const cap = y.inputCap ?? (price > 0 && shares > 0 ? price * shares : null);
-      const eps = y.values['Diluted earnings per share'];
-      const revenue = y.values['Revenue'];
-      const cash = y.values['Cash and cash equivalents'];
-      const dividend = y.values['Dividends per share'];
-      if (i === 11) value = price > 0 && eps > 0 ? price / eps : null;
-      if (i === 12) value = cap > 0 && revenue > 0 ? cap / revenue : null;
-      if (i === 13) value = cap > 0 && y.debt != null && cash != null && y.ebitda > 0
-        ? (cap + y.debt - cash) / y.ebitda : null;
-      if (i === 14) value = price > 0 && dividend != null ? dividend / price : null;
+  const id = searchId;
+  try {
+    const report = await request('/api/yahoo-report?' + new URLSearchParams({ticker}));
+    if (id !== searchId) return;
+    content.replaceChildren();
+    if (!report.years.length) {
+      content.textContent = 'Yahoo Finance has no annual report data for this ticker.';
+      return;
     }
-    if (value == null || !Number.isFinite(value)) return 'N/A';
-    if (percentMetrics.has(i)) return number(value * 100, '', false) + '%';
-    if (moneyMetrics.has(i)) return number(value, y.currency);
-    return number(value, '', false) + '×';
-  });
-  $('metric-table').replaceChildren(view);
+    content.append(dataTable(metricNames, report.years, (y, label, i) => {
+      const value = y.metrics[label];
+      if (value == null || !Number.isFinite(value)) return 'N/A';
+      if (percentMetrics.has(i)) return number(value * 100, '', false) + '%';
+      if (moneyMetrics.has(i)) return number(value, report.currency || '');
+      return number(value, '', false) + '×';
+    }));
+  } catch (error) {
+    if (id === searchId) content.textContent = error.message;
+  }
 }
 $('read-metrics').addEventListener('click', showMetrics);
 $('close-metrics').addEventListener('click', () => $('metrics-reader').close());
