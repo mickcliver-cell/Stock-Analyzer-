@@ -60,6 +60,7 @@ async function search(ticker) {
     if (id !== searchId) return;
     $('company-name').textContent = data.name;
     $('company-ticker').textContent = data.ticker;
+    $('facts-link').href = 'https://data.sec.gov/api/xbrl/companyfacts/CIK' + data.cik + '.json';
     $('annual').replaceChildren(...data.annual.map(row => card(row, data.cik)));
     $('count').textContent = data.annual.length + ' of 3 reports';
     $('quarter').replaceChildren(...(data.quarter ? [card(data.quarter, data.cik)] : []));
