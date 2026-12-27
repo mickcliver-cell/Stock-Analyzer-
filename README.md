@@ -2,6 +2,23 @@
 
 A local SEC EDGAR filing explorer. Search a US-listed company ticker to view its three most recent annual reports and read their extracted text or open the original SEC filing.
 
+Search results also display three fiscal years of selected balance sheet, income statement and cash flow line items. **Read report** opens the 15-metric comparison. Data comes from the SEC company facts API and uses reported currencies. Missing or unreported tags appear as N/A.
+
+## Valuation data and calculations
+
+For automatic year-end closing prices, optionally set an Alpha Vantage API key before starting the server.
+
+```powershell
+$env:ALPHAVANTAGE_API_KEY = "your-api-key"
+python app.py
+```
+
+Full daily price history may require a paid Alpha Vantage plan. Without a key, or if the provider cannot supply history, enter year-end prices and market capitalization directly in the open report. Prices should match the share basis of the reported EPS and dividends. Market capitalization can be calculated from reported year-end shares when available. Inputs are held in the current browser session only.
+
+Revenue growth compares annual revenue with the prior year. Margins divide the corresponding profit by revenue. ROE uses average beginning and ending equity. Current ratio divides current assets by current liabilities. Debt-to-equity uses reported short-term borrowings and current and noncurrent long-term debt. Debt / EBITDA uses the same debt and an EBITDA estimate based on operating income plus depreciation and amortization. Working capital is current assets less current liabilities. FCF is operating cash flow less capital expenditures. P/E uses price divided by diluted EPS. P/S uses market capitalization divided by revenue. EV/EBITDA uses market capitalization plus reported debt less cash, divided by estimated EBITDA. Dividend yield uses annual dividends per share divided by price.
+
+Debt may omit components that a company does not separately tag. Industry-specific disclosures, custom tags and missing data can limit comparability. Valuation ratios are historical estimates and do not account for all enterprise-value adjustments.
+
 ## Run locally
 
 Install Python 3.10 or newer. No third-party packages are required.
