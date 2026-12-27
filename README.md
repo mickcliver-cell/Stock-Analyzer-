@@ -6,7 +6,7 @@ Search results also display three fiscal years of selected balance sheet, income
 
 **Compare with Yahoo** checks available Yahoo Finance annual statement values against SEC figures. Periods within seven days are matched to accommodate fiscal month-end labels. The comparison flags differences above a 0.1% tolerance with a small rounding allowance, and skips comparisons with unverified currencies. Yahoo data can differ in definition and may be unavailable. SEC figures remain primary for statements. Missing SEC line items may be filled from Yahoo when the dates and currencies match, marked ᵞ. The company header links to the ticker's Yahoo financials page.
 
-**Read report** calculates the 15 metrics from Yahoo annual statements and historical prices. It displays N/A when the necessary Yahoo inputs are unavailable. Historical price and dividend data are used for valuation metrics when available.
+**Read report** calculates the 15 metrics from Yahoo annual statements and historical prices, and displays year-end stock price and diluted EPS. It displays N/A when inputs are unavailable. Historical prices and dividends are used for valuation metrics when available. EPS may fall back to SEC data, marked ˢ.
 
 ## Valuation data and calculations
 
