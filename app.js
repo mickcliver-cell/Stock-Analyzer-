@@ -61,6 +61,16 @@ async function search(ticker) {
     $('company-name').textContent = data.name;
     $('company-ticker').textContent = data.ticker;
     $('facts-link').href = 'https://data.sec.gov/api/xbrl/companyfacts/CIK' + data.cik + '.json';
+    const sources = $('source-filings');
+    sources.replaceChildren();
+    data.annual.forEach(row => {
+      if (!row.url) return;
+      const link = element('a', row.form + ' · Period ended ' + dateLabel(row.reportDate) + ' ↗', 'source-row');
+      link.href = row.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      sources.append(link);
+    });
     $('annual').replaceChildren(...data.annual.map(row => card(row, data.cik)));
     $('count').textContent = data.annual.length + ' of 3 reports';
     $('quarter').replaceChildren(...(data.quarter ? [card(data.quarter, data.cik)] : []));
@@ -209,6 +219,8 @@ function renderMetrics() {
 }
 $('read-metrics').addEventListener('click', showMetrics);
 $('close-metrics').addEventListener('click', () => $('metrics-reader').close());
+$('sources-link').addEventListener('click', () => $('sources-dialog').showModal());
+$('close-sources').addEventListener('click', () => $('sources-dialog').close());
 $('search').addEventListener('submit', event => {
   event.preventDefault();
   const ticker = $('ticker').value.trim().toUpperCase();
