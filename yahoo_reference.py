@@ -97,7 +97,7 @@ def yahoo_reference(ticker):
     ticker = ticker.strip().upper()
     if not re.fullmatch(r'[A-Z0-9][A-Z0-9.\-]{0,14}', ticker):
         raise ValueError('Enter a valid ticker symbol.')
-    return _cached_reference(ticker, int(time.time() // 900))
+    return _cached_reference(ticker, int(time.time() // 86400))
 
 
 def divide(a, b):
@@ -197,4 +197,4 @@ def yahoo_report(ticker):
     ticker = ticker.strip().upper()
     if not re.fullmatch(r'[A-Z0-9][A-Z0-9.\-]{0,14}', ticker):
         raise ValueError('Enter a valid ticker symbol.')
-    return _cached_report(ticker, int(time.time() // 900))
+    return _cached_report(ticker, int(time.time() // 86400))
