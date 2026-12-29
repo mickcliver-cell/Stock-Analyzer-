@@ -5,6 +5,9 @@ let pendingTicker = '';
 let financialData = null;
 let yahooData = null;
 let yahooError = '';
+let activeTicker = '';
+let checkedDay = '';
+const utcDay = () => new Date().toISOString().slice(0, 10);
 
 async function request(url) {
   const response = await fetch(url);
@@ -84,6 +87,9 @@ async function search(ticker) {
       : 'Annual reports include SEC forms 10-K, 20-F and 40-F. Quarterly coverage uses 10-Q filings.';
     $('status').textContent = '';
     $('results').hidden = false;
+    activeTicker = data.ticker;
+    checkedDay = utcDay();
+    $('refresh-status').textContent = 'Daily data check · ' + checkedDay + ' UTC';
     loadFinancials(data.ticker, id);
   } catch (error) {
     if (id !== searchId) return;
@@ -91,6 +97,16 @@ async function search(ticker) {
     $('status').textContent = error.message;
   }
 }
+
+function checkDailyRefresh() {
+  if (!activeTicker || !checkedDay || checkedDay === utcDay() || document.hidden) return;
+  if (document.querySelector('dialog[open]') || $('ticker').value.trim().toUpperCase() !== activeTicker) return;
+  search(activeTicker);
+}
+
+// Check on return to the tab and shortly after the UTC day changes.
+setInterval(checkDailyRefresh, 60000);
+document.addEventListener('visibilitychange', checkDailyRefresh);
 
 const statementRows = {
   'Balance sheet': ['Cash and cash equivalents', 'Accounts receivable', 'Inventory', 'Current assets',
