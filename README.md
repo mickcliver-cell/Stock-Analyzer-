@@ -8,6 +8,12 @@ Search results also display three fiscal years of selected balance sheet, income
 
 **Read report** calculates the 15 metrics from Yahoo annual statements and historical prices, and displays year-end stock price and diluted EPS. It displays N/A when inputs are unavailable. Historical prices and dividends are used for valuation metrics when available. EPS may fall back to SEC data, marked ˢ.
 
+## Research bot
+
+Open **Research bot** on a company page for a transparent Buy, Sell, Hold or Insufficient data signal. The score uses annual revenue growth, operating margin changes, free cash flow growth and current trailing P/E versus historical annual P/E when available. At least three factors are required. A score of +2 or higher gives Buy, −2 or lower gives Sell, and other scores give Hold. The bot lists three hypothetical news triggers and links related Yahoo Finance headlines when available. Headlines are not automatically treated as confirmed events. The bot does not place trades or account for personal finances.
+
+If Yahoo's news feed is unavailable, the bot attempts to retrieve headlines from Google News RSS.
+
 ## Daily refresh
 
 SEC and Yahoo responses are cached in memory for the current UTC day. An open company page checks for a new UTC day every minute and refreshes the displayed ticker when the tab is visible and no dialog is open. Returning to the tab also checks the date. If the page is closed, the next search fetches that day's data. Restarting the server clears its cache. This refresh runs while the local app is available and does not schedule a background job when the computer or server is off.
