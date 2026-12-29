@@ -8,6 +8,10 @@ Search results also display three fiscal years of selected balance sheet, income
 
 **Read report** calculates the 15 metrics from Yahoo annual statements and historical prices, and displays year-end stock price and diluted EPS. It displays N/A when inputs are unavailable. Historical prices and dividends are used for valuation metrics when available. EPS may fall back to SEC data, marked ˢ.
 
+## Daily refresh
+
+SEC and Yahoo responses are cached in memory for the current UTC day. An open company page checks for a new UTC day every minute and refreshes the displayed ticker when the tab is visible and no dialog is open. Returning to the tab also checks the date. If the page is closed, the next search fetches that day's data. Restarting the server clears its cache. This refresh runs while the local app is available and does not schedule a background job when the computer or server is off.
+
 ## Valuation data and calculations
 
 For automatic year-end closing prices, optionally set an Alpha Vantage API key before starting the server.
