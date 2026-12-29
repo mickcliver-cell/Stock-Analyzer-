@@ -41,14 +41,18 @@ def save_contact(name, email):
     CONTACT_FILE.write_text(f'{name} {email}', encoding='utf-8')
 
 
-def fetch(url, ttl=900):
+def utc_day():
+    return datetime.now(timezone.utc).date().isoformat()
+
+
+def fetch(url, ttl=900, daily=False):
     global _last_request
     agent = contact_agent()
     if not agent:
         raise ValueError('Enter your name and contact email in the SEC setup form.')
     with _lock:
         now = time.monotonic()
-        if url in _cache and now - _cache[url][0] < ttl:
+        if url in _cache and now - _cache[url][0] < ttl and (not daily or _cache[url][2] == utc_day()):
             return _cache[url][1]
         time.sleep(max(0, 0.16 - (now - _last_request)))
         _last_request = time.monotonic()
@@ -59,12 +63,12 @@ def fetch(url, ttl=900):
             raise ValueError('SEC response exceeds the supported size.')
         if len(_cache) > 100:
             _cache.clear()
-        _cache[url] = (time.monotonic(), data)
+        _cache[url] = (time.monotonic(), data, utc_day())
         return data
 
 
-def fetch_json(url, ttl=900):
-    return json.loads(fetch(url, ttl))
+def fetch_json(url, ttl=86400):
+    return json.loads(fetch(url, ttl, daily=True))
 
 
 def filing_rows(columns):
