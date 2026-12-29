@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlparse
 from urllib.request import Request, urlopen
 from financials import build_financials
 from yahoo_reference import yahoo_reference, yahoo_report
+from research_bot import research
 
 ROOT = Path(__file__).resolve().parent
 _lock = threading.Lock()
@@ -287,6 +288,13 @@ class Handler(BaseHTTPRequestHandler):
                     raise
                 except Exception as exc:
                     raise RuntimeError('Yahoo Finance report data is unavailable. Please try again later.') from exc
+            elif parsed.path == '/api/research':
+                try:
+                    result = research(params.get('ticker', [''])[0])
+                except (ValueError, RuntimeError):
+                    raise
+                except Exception as exc:
+                    raise RuntimeError('Research data is unavailable. Please try again later.') from exc
             elif parsed.path == '/api/report':
                 result = report_text(*(params.get(k, [''])[0] for k in ('cik', 'accession', 'document')))
             elif parsed.path in ('/', '/style.css', '/app.js'):
