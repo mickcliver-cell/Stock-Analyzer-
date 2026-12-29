@@ -261,6 +261,60 @@ $('compare-link').addEventListener('click', () => {
   $('compare-dialog').showModal();
 });
 $('close-compare').addEventListener('click', () => $('compare-dialog').close());
+$('close-research').addEventListener('click', () => $('research-dialog').close());
+$('research-button').addEventListener('click', async () => {
+  if (!activeTicker) return;
+  const ticker = activeTicker;
+  const content = $('research-content');
+  content.textContent = 'Loading research and recent news…';
+  $('research-dialog').showModal();
+  try {
+    const data = await request('/api/research?' + new URLSearchParams({ticker}));
+    if (ticker !== activeTicker) return;
+    content.replaceChildren();
+    content.append(element('h3', ticker + ' · ' + data.signal + ' signal', 'signal'),
+      element('p', 'Latest annual period: ' + (data.period || 'Unavailable') + ' · Score: ' + data.score, 'muted'));
+    if (data.quote?.price != null) content.append(element('p', 'Latest Yahoo quote: ' + number(data.quote.price, data.quote.currency || '', false), 'muted'));
+    content.append(element('h3', 'Why this signal'));
+    const reasons = element('ul', '', 'research-list');
+    data.evidence.forEach(e => {
+      const value = e.value == null ? '' : ' (' + number(e.value * 100, '', false) + '%)';
+      const direction = e.score > 0 ? 'Positive' : e.score < 0 ? 'Negative' : 'Neutral';
+      reasons.append(element('li', e.factor + value + ' · ' + direction + '. ' + e.explanation));
+    });
+    content.append(reasons, element('p', 'Buy requires a score of +2 or more. Sell requires −2 or less. At least three factors are required. Other scores produce Hold.', 'muted'),
+      element('h3', 'Three news events to watch'));
+    data.watch.forEach((w, index) => {
+      const card = element('section', '', 'watch-card');
+      card.append(element('h4', (index + 1) + '. ' + w.topic),
+        element('p', 'Buy signal if confirmed: ' + w.buy, 'watch-buy'),
+        element('p', 'Sell signal if confirmed: ' + w.sell, 'watch-sell'));
+      if (w.baseline != null) {
+        const baseline = w.unit === 'percent' ? number(w.baseline * 100, '', false) + '%' : number(w.baseline, data.currency || '');
+        card.append(element('p', 'Latest annual baseline: ' + baseline, 'muted'));
+      }
+      if (w.headline) {
+        const link = element('a', 'Related headline ↗ ' + w.headline.title);
+        link.href = w.headline.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+        card.append(link);
+      }
+      content.append(card);
+    });
+    content.append(element('h3', 'Recent headlines'));
+    if (!data.headlines.length) content.append(element('p', 'No headlines available right now.', 'muted'));
+    const news = element('ul', '', 'research-list');
+    data.headlines.forEach(h => {
+      const li = element('li');
+      const link = element('a', h.title);
+      link.href = h.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      li.append(link, element('span', h.publisher ? ' · ' + h.publisher : '', 'muted'));
+      news.append(li);
+    });
+    content.append(news, element('p', 'Watch triggers are hypothetical. Verify the underlying announcement and current valuation before making a decision.', 'muted'));
+  } catch (error) {
+    content.textContent = error.message;
+  }
+});
 
 async function showMetrics() {
   const ticker = financialData?.ticker;
