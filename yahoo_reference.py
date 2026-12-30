@@ -2,6 +2,7 @@
 import math
 import re
 import time
+from datetime import date, timedelta
 from functools import lru_cache
 
 # Yahoo's standardized statement row names.
@@ -97,7 +98,7 @@ def yahoo_reference(ticker):
     ticker = ticker.strip().upper()
     if not re.fullmatch(r'[A-Z0-9][A-Z0-9.\-]{0,14}', ticker):
         raise ValueError('Enter a valid ticker symbol.')
-    return _cached_reference(ticker, int(time.time() // 86400))
+    return _cached_reference(ticker, int(time.time() // 900))
 
 
 def divide(a, b):
@@ -156,40 +157,79 @@ def report_years(statements, market):
     return years
 
 
+def historical_market(ticker, dates, currency):
+    """Fetch prices separately from quote info and verify the listing currency."""
+    market = {}
+    if not dates or not currency:
+        return market
+    try:
+        import yfinance as yf
+        stock = yf.Ticker(ticker)
+        dates = sorted(dates)
+        start = date.fromisoformat(dates[0]) - timedelta(days=380)
+        finish = date.fromisoformat(dates[-1]) + timedelta(days=1)
+        history = stock.history(start=start.isoformat(), end=finish.isoformat(), auto_adjust=False, actions=True)
+        if history.empty or 'Close' not in history:
+            return market
+        metadata = stock.get_history_metadata() or {}
+        if metadata.get('currency') != currency:
+            return market
+        daily = history.copy()
+        daily.index = daily.index.strftime('%Y-%m-%d')
+        for i, end in enumerate(dates):
+            eligible = [day for day in daily.index if 0 <= (date.fromisoformat(end) - date.fromisoformat(day)).days <= 7]
+            if not eligible:
+                continue
+            close = float(daily.loc[max(eligible), 'Close'])
+            dividend = None
+            if 'Dividends' in daily:
+                previous = dates[i - 1] if i else start.isoformat()
+                dividend = float(daily.loc[(daily.index > previous) & (daily.index <= end), 'Dividends'].sum())
+            market[end] = {'close': close if math.isfinite(close) else None,
+                           'dividend': dividend if dividend is not None and math.isfinite(dividend) else None}
+    except Exception as exc:
+        print(f'Historical prices unavailable for {ticker}: {type(exc).__name__}', flush=True)
+    return market
+
+
+def sec_report(ticker, sec_years, price_fallback=None):
+    """Build a report from verified SEC periods when Yahoo statements lack currency or EPS."""
+    if not sec_years:
+        return {'currency': None, 'years': []}
+    currency = sec_years[0]['currency']
+    years = [y for y in sec_years if y['currency'] == currency]
+    market = historical_market(ticker, [y['end'] for y in years], currency)
+    missing = [y['end'] for y in years if market.get(y['end'], {}).get('close') is None]
+    if missing and currency == 'USD' and price_fallback:
+        for end, close in price_fallback(ticker, missing).items():
+            if close is not None and math.isfinite(close):
+                market.setdefault(end, {})['close'] = close
+    for year in years:
+        dividend = year['values'].get('Dividends per share')
+        if dividend is not None:
+            market.setdefault(year['end'], {})['dividend'] = dividend
+    statements = {}
+    for year in years:
+        values = dict(year['values'])
+        values['Total debt'] = year.get('debt')
+        values['EBITDA'] = year.get('ebitda')
+        statements[year['end']] = values
+    result = report_years(statements, market)
+    by_end = {y['end']: y for y in years}
+    for year in result:
+        sec = by_end[year['end']]
+        year['metrics'].update({k: v for k, v in sec.get('metrics', {}).items() if v is not None})
+        if year['metrics'].get('Diluted EPS') is not None:
+            year['epsSource'] = 'SEC'
+    return {'currency': currency, 'years': result, 'source': 'SEC'}
+
+
 @lru_cache(maxsize=64)
 def _cached_report(ticker, cache_bucket):
     reference = _cached_reference(ticker, cache_bucket)
     statements = reference['statements']
     currency = reference['currency']
-    market = {}
-    # Yahoo prices are in the listing currency, which may differ from reporting currency.
-    try:
-        import yfinance as yf
-        from datetime import date, timedelta
-        stock = yf.Ticker(ticker)
-        info = stock.get_info() or {}
-        if currency and info.get('currency') == currency and statements:
-            dates = sorted(statements)
-            start = date.fromisoformat(dates[0]) - timedelta(days=380)
-            finish = date.fromisoformat(dates[-1]) + timedelta(days=1)
-            history = stock.history(start=start.isoformat(), end=finish.isoformat(), auto_adjust=False, actions=True)
-            if not history.empty and 'Close' in history:
-                daily = history.copy()
-                daily.index = daily.index.strftime('%Y-%m-%d')
-                for i, end in enumerate(dates):
-                    eligible = [day for day in daily.index if 0 <= (date.fromisoformat(end) - date.fromisoformat(day)).days <= 7]
-                    if not eligible:
-                        continue
-                    close = float(daily.loc[max(eligible), 'Close'])
-                    dividend = None
-                    if 'Dividends' in daily:
-                        previous = dates[i - 1] if i else start.isoformat()
-                        dividend = float(daily.loc[(daily.index > previous) & (daily.index <= end), 'Dividends'].sum())
-                    market[end] = {'close': close if math.isfinite(close) else None,
-                                   'dividend': dividend if dividend is not None and math.isfinite(dividend) else None}
-    except Exception:
-        # Statement metrics remain available if Yahoo's price history is unavailable.
-        market = {}
+    market = historical_market(ticker, list(statements), currency)
     return {'currency': currency, 'years': report_years(statements, market)}
 
 
@@ -197,4 +237,4 @@ def yahoo_report(ticker):
     ticker = ticker.strip().upper()
     if not re.fullmatch(r'[A-Z0-9][A-Z0-9.\-]{0,14}', ticker):
         raise ValueError('Enter a valid ticker symbol.')
-    return _cached_report(ticker, int(time.time() // 86400))
+    return _cached_report(ticker, int(time.time() // 900))
