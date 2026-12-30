@@ -12,7 +12,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlparse
 from urllib.request import Request, urlopen
 from financials import build_financials
-from yahoo_reference import yahoo_reference, yahoo_report
+from yahoo_reference import yahoo_reference, yahoo_report, sec_report
 from research_bot import research
 
 ROOT = Path(__file__).resolve().parent
@@ -264,30 +264,25 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as exc:
                     raise RuntimeError('Yahoo Finance is unavailable. Please try again later.') from exc
             elif parsed.path == '/api/yahoo-report':
+                ticker = params.get('ticker', [''])[0]
                 try:
-                    ticker = params.get('ticker', [''])[0]
                     result = yahoo_report(ticker)
-                    if any(y['metrics'].get('Diluted EPS') is None for y in result['years']):
-                        try:
-                            from datetime import date
-                            sec_years = financials(ticker)['years']
-                            for year in result['years']:
-                                if year['metrics'].get('Diluted EPS') is not None:
-                                    continue
-                                matches = [(abs((date.fromisoformat(s['end']) - date.fromisoformat(year['end'])).days), s)
-                                           for s in sec_years if s['currency'] == result['currency']]
-                                if matches:
-                                    gap, sec = min(matches, key=lambda pair: pair[0])
-                                    eps = sec['values'].get('Diluted earnings per share')
-                                    if gap <= 7 and eps is not None and not sec.get('sources', {}).get('Diluted earnings per share'):
-                                        year['metrics']['Diluted EPS'] = eps
-                                        year['epsSource'] = 'SEC'
-                        except (ValueError, LookupError, OSError):
-                            pass
-                except (ValueError, RuntimeError):
+                except ValueError:
                     raise
                 except Exception as exc:
-                    raise RuntimeError('Yahoo Finance report data is unavailable. Please try again later.') from exc
+                    print(f'Yahoo report unavailable for {ticker}: {type(exc).__name__}', flush=True)
+                    result = {'currency': None, 'years': []}
+                if not result['currency'] or not result['years'] or any(
+                    y['metrics'].get('Diluted EPS') is None for y in result['years']
+                ):
+                    try:
+                        fallback = sec_report(ticker, financials(ticker)['years'], market_prices)
+                        if fallback['years']:
+                            result = fallback
+                    except (ValueError, LookupError, OSError, RuntimeError) as exc:
+                        print(f'SEC report fallback unavailable for {ticker}: {type(exc).__name__}', flush=True)
+                if not result['years']:
+                    raise RuntimeError('Annual report data is temporarily unavailable. Please try again.')
             elif parsed.path == '/api/research':
                 try:
                     result = research(params.get('ticker', [''])[0])
